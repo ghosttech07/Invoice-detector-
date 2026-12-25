@@ -60,11 +60,11 @@ const decide = (o) => fetch(base + 'invoice-decision', { method: 'POST', redirec
     for (const [m, u] of [['GET', 'invoice-approvals'], ['GET', 'invoice-file?id=x'], ['POST', 'invoice'], ['POST', 'invoice-decision']]) ok((await plain(base + u, { method: m })).status === 401, `${m} ${u} needs the login`);
     const a = got['01_good.pdf'].invoice_id, b = got['07_changed_bank.pdf'].invoice_id;
     ok((await decide({ id: b, decision: 'APPROVED', approver: 'Test', note: '' })).status === 400, 'flagged invoice needs a reason');
+    const landed = async (r, query) => { const to = new URL(r.headers.get('location') ?? 'x:', r.url); return r.status === 303 && to.href.startsWith(base + 'invoice-approvals?' + query) && (await fetch(to)).status === 200; };
     ok(got['07_changed_bank.pdf'].risk === 'HIGH' && got['10_large.pdf'].risk === 'MEDIUM' && got['01_good.pdf'].risk === 'LOW', 'risk levels');
     ok((await decide({ id: b, decision: 'APPROVED', approver: 'Test', note: 'fine' })).status === 400, 'high risk cannot be approved without confirming');
     ok(await landed(await decide({ id: b, decision: 'APPROVED', approver: 'Test', note: 'Called them', confirmed: 'yes' }), 'saved=approved'), 'high risk can be approved after confirming');
     ok((await decide({ id: a, decision: 'APPROVED', approver: '', note: '' })).status === 400, 'approver name is required');
-    const landed = async (r, query) => { const to = new URL(r.headers.get('location') ?? 'x:', r.url); return r.status === 303 && to.href.startsWith(base + 'invoice-approvals?' + query) && (await fetch(to)).status === 200; };
     ok(await landed(await decide({ id: a, decision: 'APPROVED', approver: 'Asha <script>x</script>', note: '' }), 'saved=approved'), 'clean invoice can be approved, and the page comes back');
     ok((await decide({ id: a, decision: 'REJECTED', approver: 'Test', note: 'x' })).status === 400, 'a decision cannot be changed afterwards');
     ok((await decide({ id: 'nope', decision: 'APPROVED', approver: 'Test', note: 'x' })).status === 400, 'unknown invoice is refused');

@@ -46,7 +46,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => child.kill(s));
   const status = (p, o) => fetch(url + p, o).then((r) => r.status, () => 0);
   if (firstRun) {
     let code = 0, missing = 0;
-    for (let i = 0; i < 120 && code !== 200 && missing < 8; i++) { await new Promise((r) => setTimeout(r, 1000)); code = await status('invoice-setup', { method: 'POST' }); if (code >= 400) missing++; }
+    for (let i = 0; i < 120 && code !== 200 && missing < 60; i++) { await new Promise((r) => setTimeout(r, 1000)); code = await status('invoice-setup', { method: 'POST' }); if (code >= 400) missing++; }
     if (code !== 200) { console.error(`Creating the tables failed (${code}). Close this window and start again.`); child.kill(); return; }
     fs.writeFileSync(ready, new Date().toISOString());
   } else {
