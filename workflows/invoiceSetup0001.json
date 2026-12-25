@@ -1,0 +1,845 @@
+{
+  "id": "invoiceSetup0001",
+  "name": "Invoice 1 - Setup (runs once)",
+  "active": true,
+  "nodes": [
+    {
+      "id": "invoiceSetup0001-0",
+      "name": "First run",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-setup",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "invoice-setup"
+    },
+    {
+      "id": "invoiceSetup0001-1",
+      "name": "Create vendors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "vendors",
+        "columns": {
+          "column": [
+            {
+              "name": "vendor",
+              "type": "string"
+            },
+            {
+              "name": "bank_account",
+              "type": "string"
+            },
+            {
+              "name": "gstin",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "invoiceSetup0001-2",
+      "name": "Create purchase_orders",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "purchase_orders",
+        "columns": {
+          "column": [
+            {
+              "name": "po_number",
+              "type": "string"
+            },
+            {
+              "name": "vendor",
+              "type": "string"
+            },
+            {
+              "name": "currency",
+              "type": "string"
+            },
+            {
+              "name": "amount",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "invoiceSetup0001-3",
+      "name": "Create invoices",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "invoices",
+        "columns": {
+          "column": [
+            {
+              "name": "invoice_id",
+              "type": "string"
+            },
+            {
+              "name": "received_at",
+              "type": "string"
+            },
+            {
+              "name": "file_name",
+              "type": "string"
+            },
+            {
+              "name": "vendor",
+              "type": "string"
+            },
+            {
+              "name": "invoice_number",
+              "type": "string"
+            },
+            {
+              "name": "invoice_date",
+              "type": "string"
+            },
+            {
+              "name": "po_number",
+              "type": "string"
+            },
+            {
+              "name": "currency",
+              "type": "string"
+            },
+            {
+              "name": "subtotal",
+              "type": "number"
+            },
+            {
+              "name": "tax",
+              "type": "number"
+            },
+            {
+              "name": "total",
+              "type": "number"
+            },
+            {
+              "name": "bank_account",
+              "type": "string"
+            },
+            {
+              "name": "status",
+              "type": "string"
+            },
+            {
+              "name": "issue_codes",
+              "type": "string"
+            },
+            {
+              "name": "issues",
+              "type": "string"
+            },
+            {
+              "name": "decided_by",
+              "type": "string"
+            },
+            {
+              "name": "decided_at",
+              "type": "string"
+            },
+            {
+              "name": "note",
+              "type": "string"
+            },
+            {
+              "name": "pdf",
+              "type": "string"
+            },
+            {
+              "name": "risk",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "invoiceSetup0001-4",
+      "name": "Create settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "settings",
+        "columns": {
+          "column": [
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "value",
+              "type": "string"
+            },
+            {
+              "name": "meaning",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "invoiceSetup0001-5",
+      "name": "Create audit_log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "audit_log",
+        "columns": {
+          "column": [
+            {
+              "name": "at",
+              "type": "string"
+            },
+            {
+              "name": "invoice_id",
+              "type": "string"
+            },
+            {
+              "name": "event",
+              "type": "string"
+            },
+            {
+              "name": "who",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      }
+    },
+    {
+      "id": "invoiceSetup0001-6",
+      "name": "Existing vendors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "vendors"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-7",
+      "name": "Sample vendors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Only fills an empty table, so your own data is never touched.\nif ($input.all().some((i) => i.json.id)) return [{ json: { skip: true } }];\nreturn [{\"vendor\":\"Sharma Office Supplies Pvt Ltd\",\"bank_account\":\"50100000123456\",\"gstin\":\"27AAACS0000A1ZG\"},{\"vendor\":\"Deccan Freight Logistics\",\"bank_account\":\"91800000654321\",\"gstin\":\"29AAAFD0000B1ZJ\"},{\"vendor\":\"Nilgiri IT Services LLP\",\"bank_account\":\"00220000987654\",\"gstin\":\"33AAAFN0000C1ZI\"}].map((json) => ({ json }));"
+      }
+    },
+    {
+      "id": "invoiceSetup0001-8",
+      "name": "vendors empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceSetup0001-9",
+      "name": "Add vendors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "vendors"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-10",
+      "name": "vendors done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {},
+      "executeOnce": true
+    },
+    {
+      "id": "invoiceSetup0001-11",
+      "name": "Existing purchase_orders",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "purchase_orders"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-12",
+      "name": "Sample purchase_orders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Only fills an empty table, so your own data is never touched.\nif ($input.all().some((i) => i.json.id)) return [{ json: { skip: true } }];\nreturn [{\"po_number\":\"PO-2001\",\"vendor\":\"Sharma Office Supplies Pvt Ltd\",\"currency\":\"INR\",\"amount\":90000},{\"po_number\":\"PO-2002\",\"vendor\":\"Deccan Freight Logistics\",\"currency\":\"INR\",\"amount\":250000},{\"po_number\":\"PO-2003\",\"vendor\":\"Nilgiri IT Services LLP\",\"currency\":\"INR\",\"amount\":3000000},{\"po_number\":\"PO-2004\",\"vendor\":\"Sharma Office Supplies Pvt Ltd\",\"currency\":\"INR\",\"amount\":60000}].map((json) => ({ json }));"
+      }
+    },
+    {
+      "id": "invoiceSetup0001-13",
+      "name": "purchase_orders empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceSetup0001-14",
+      "name": "Add purchase_orders",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "purchase_orders"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-15",
+      "name": "purchase_orders done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {},
+      "executeOnce": true
+    },
+    {
+      "id": "invoiceSetup0001-16",
+      "name": "Existing settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "settings"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-17",
+      "name": "Sample settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Only fills an empty table, so your own data is never touched.\nif ($input.all().some((i) => i.json.id)) return [{ json: { skip: true } }];\nreturn [{\"name\":\"currency\",\"value\":\"INR\",\"meaning\":\"Your main currency. Invoices in another currency always go to a person.\"},{\"name\":\"review_limit\",\"value\":\"100000\",\"meaning\":\"Invoices of this amount or more always need a closer look.\"},{\"name\":\"senior_limit\",\"value\":\"1000000\",\"meaning\":\"Invoices of this amount or more should be decided by a senior person.\"},{\"name\":\"require_po\",\"value\":\"yes\",\"meaning\":\"yes: every invoice needs a purchase order. no: the client does not use them.\"},{\"name\":\"po_tolerance_percent\",\"value\":\"0\",\"meaning\":\"How far an invoice may go over its purchase order, in percent.\"},{\"name\":\"max_age_days\",\"value\":\"365\",\"meaning\":\"Older invoices go to a person.\"},{\"name\":\"company_gstin\",\"value\":\"\",\"meaning\":\"The client's own GSTIN. If filled in, invoices made out to someone else are flagged.\"}].map((json) => ({ json }));"
+      }
+    },
+    {
+      "id": "invoiceSetup0001-18",
+      "name": "settings empty?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4180,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceSetup0001-19",
+      "name": "Add settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4400,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "settings"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceSetup0001-20",
+      "name": "settings done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4620,
+        0
+      ],
+      "parameters": {},
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "First run": {
+      "main": [
+        [
+          {
+            "node": "Create vendors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create vendors": {
+      "main": [
+        [
+          {
+            "node": "Create purchase_orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create purchase_orders": {
+      "main": [
+        [
+          {
+            "node": "Create invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create invoices": {
+      "main": [
+        [
+          {
+            "node": "Create settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create settings": {
+      "main": [
+        [
+          {
+            "node": "Create audit_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create audit_log": {
+      "main": [
+        [
+          {
+            "node": "Existing vendors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing vendors": {
+      "main": [
+        [
+          {
+            "node": "Sample vendors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample vendors": {
+      "main": [
+        [
+          {
+            "node": "vendors empty?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "vendors empty?": {
+      "main": [
+        [
+          {
+            "node": "Add vendors",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "vendors done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add vendors": {
+      "main": [
+        [
+          {
+            "node": "vendors done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "vendors done": {
+      "main": [
+        [
+          {
+            "node": "Existing purchase_orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing purchase_orders": {
+      "main": [
+        [
+          {
+            "node": "Sample purchase_orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample purchase_orders": {
+      "main": [
+        [
+          {
+            "node": "purchase_orders empty?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "purchase_orders empty?": {
+      "main": [
+        [
+          {
+            "node": "Add purchase_orders",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "purchase_orders done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add purchase_orders": {
+      "main": [
+        [
+          {
+            "node": "purchase_orders done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "purchase_orders done": {
+      "main": [
+        [
+          {
+            "node": "Existing settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing settings": {
+      "main": [
+        [
+          {
+            "node": "Sample settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample settings": {
+      "main": [
+        [
+          {
+            "node": "settings empty?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "settings empty?": {
+      "main": [
+        [
+          {
+            "node": "Add settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "settings done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add settings": {
+      "main": [
+        [
+          {
+            "node": "settings done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

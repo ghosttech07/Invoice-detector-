@@ -1,0 +1,22 @@
+{
+  "vendors": [
+    {"vendor": "Sharma Office Supplies Pvt Ltd", "bank_account": "50100000123456", "gstin": "27AAACS0000A1ZG"},
+    {"vendor": "Deccan Freight Logistics", "bank_account": "91800000654321", "gstin": "29AAAFD0000B1ZJ"},
+    {"vendor": "Nilgiri IT Services LLP", "bank_account": "00220000987654", "gstin": "33AAAFN0000C1ZI"}
+  ],
+  "purchase_orders": [
+    {"po_number": "PO-2001", "vendor": "Sharma Office Supplies Pvt Ltd", "currency": "INR", "amount": 90000},
+    {"po_number": "PO-2002", "vendor": "Deccan Freight Logistics", "currency": "INR", "amount": 250000},
+    {"po_number": "PO-2003", "vendor": "Nilgiri IT Services LLP", "currency": "INR", "amount": 3000000},
+    {"po_number": "PO-2004", "vendor": "Sharma Office Supplies Pvt Ltd", "currency": "INR", "amount": 60000}
+  ],
+  "settings": [
+    {"name": "currency", "value": "INR", "meaning": "Your main currency. Invoices in another currency always go to a person."},
+    {"name": "review_limit", "value": "100000", "meaning": "Invoices of this amount or more always need a closer look."},
+    {"name": "senior_limit", "value": "1000000", "meaning": "Invoices of this amount or more should be decided by a senior person."},
+    {"name": "require_po", "value": "yes", "meaning": "yes: every invoice needs a purchase order. no: the client does not use them."},
+    {"name": "po_tolerance_percent", "value": "0", "meaning": "How far an invoice may go over its purchase order, in percent."},
+    {"name": "max_age_days", "value": "365", "meaning": "Older invoices go to a person."},
+    {"name": "company_gstin", "value": "", "meaning": "The client's own GSTIN. If filled in, invoices made out to someone else are flagged."}
+  ]
+}

@@ -1,0 +1,688 @@
+{
+  "id": "invoiceApprove01",
+  "name": "Invoice 3 - Approvals",
+  "active": true,
+  "nodes": [
+    {
+      "id": "invoiceApprove01-0",
+      "name": "Open approvals page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "invoice-approvals",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "invoice-approvals"
+    },
+    {
+      "id": "invoiceApprove01-1",
+      "name": "All invoices",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "invoices"
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceApprove01-2",
+      "name": "Draw page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Draws the approvals page. Everything that comes from an invoice is escaped before it reaches the page.\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g, (c) => '&#' + c.charCodeAt(0) + ';');\nconst num = (v, cur) => Number(v || 0).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\nconst money = (v, cur) => (cur === 'INR' ? '₹' : esc(cur) + ' ') + num(v, cur);\n\n// code: [short name, what to do, where it is on the bill, serious]. The order is the order of importance.\nconst FINDINGS = {\n  BANK_CHANGED: ['Bank account changed', 'Call the vendor on a number you already had, not one from this invoice.', 'bank', 1],\n  LOOKALIKE_VENDOR: ['Name imitates a vendor', 'Compare the name letter by letter. Reject it unless you know this company.', 'vendor', 1],\n  BANK_SHARED: ['Account of another vendor', 'Two companies should not share an account. Ask the vendor for a cancelled cheque.', 'bank', 1],\n  DUPLICATE: ['Possible duplicate', 'Look for the earlier invoice. Reject this one if it is the same bill.', 'number', 1],\n  GST_MISMATCH: ['Different GSTIN on file', 'Check the GSTIN on the government GST portal before you decide.', 'gstin', 1],\n  GST_INVALID: ['GSTIN is not real', 'Search for the vendor on the GST portal and ask for a corrected invoice.', 'gstin', 1],\n  WRONG_BUYER: ['Made out to someone else', 'Reject it and ask for an invoice in your company name.', 'buyer', 1],\n  HIDDEN_ORDERS: ['Tries to trick the software', 'Open the PDF and read all of it. Honest invoices do not do this.', '', 1],\n  EDITED_FILE: ['PDF was edited', 'Ask the vendor to send the original from their billing software.', '', 1],\n  SPLIT_BILL: ['Possible split bill', 'Look at this vendor\\'s other recent invoices together.', 'total', 1],\n  SAME_AMOUNT: ['Same amount billed again', 'Compare it with the earlier invoice before you approve.', 'total'],\n  UNKNOWN_VENDOR: ['Vendor not on file', 'Confirm who ordered this. Add the vendor to your list before paying.', 'vendor'],\n  AI_FAILED: ['Could not be read', 'Open the PDF. If it does not open, reject it and ask for a new copy.'],\n  UNREADABLE: ['No readable text', 'Open the PDF and check every detail yourself.'],\n  AI_MISMATCH: ['Reading does not match the PDF', 'Trust the PDF, not the values on this page.', 'total'],\n  TOTAL_MISMATCH: ['Total does not add up', 'Ask the vendor for a corrected invoice.', 'total'],\n  LINE_MISMATCH: ['A line does not add up', 'Ask the vendor for a corrected invoice.', 'lines'],\n  GST_SPLIT: ['GST does not add up', 'Ask for a corrected invoice, or you may not be able to claim the tax back.', 'tax'],\n  GST_RATE: ['Tax is too high', 'Check the GST rate for these goods or services.', 'tax'],\n  GST_MISSING: ['GST charged without a GSTIN', 'Only a registered vendor may charge GST. Ask for the GSTIN.', 'gstin'],\n  IFSC_INVALID: ['IFSC code is wrong', 'Confirm the bank details with the vendor.', 'bank'],\n  PO_NOT_FOUND: ['Order not found', 'Ask the person who ordered it for the right order number.', 'po'],\n  PO_WRONG_VENDOR: ['Order belongs to another vendor', 'Ask the person who ordered it.', 'po'],\n  OVER_PO: ['More than the order allows', 'Ask the person who ordered it whether the extra was agreed.', 'total'],\n  CURRENCY_MISMATCH: ['Not the currency of the order', 'Check which currency was agreed.', 'total'],\n  UNUSUAL_AMOUNT: ['Unusually large for this vendor', 'Confirm that these goods or services arrived.', 'total'],\n  MISSING_FIELD: ['Details missing', 'Look for them in the PDF, or ask for a complete invoice.'],\n  BAD_DATE: ['Problem with the date', 'Check the date in the PDF.', 'date'],\n  SENIOR_VALUE: ['Needs a senior decision', 'Pass this to the person who may approve amounts this large.', 'total'],\n  HIGH_VALUE: ['Large invoice', 'Large is not wrong. Compare it with the order and the delivery.', 'total'],\n  FOREIGN_CURRENCY: ['Foreign currency', 'Check the exchange rate and the agreed price.', 'total'],\n};\n\nfunction readRow(r) {\n  let d = {}; try { d = JSON.parse(r.details || '{}'); } catch (e) { d = {}; }\n  const found = {};\n  for (const l of String(r.issues ?? '').split('\\n').filter(Boolean)) { const m = l.match(/^([A-Z_]+)\\|(.*)$/); if (m) (found[m[1]] ??= []).push(m[2]); }\n  const codes = Object.keys(FINDINGS).filter((c) => found[c]);\n  const has = (...c) => c.some((x) => found[x]), read = !has('AI_FAILED'), named = r.vendor && !has('UNKNOWN_VENDOR', 'LOOKALIKE_VENDOR'), total = Number(r.total) > 0;\n  // A check that could not run is never shown as passed.\n  const checks = [\n    ['Reading matches the PDF', ['UNREADABLE', 'AI_FAILED', 'AI_MISMATCH'], true],\n    ['Nothing hidden in the PDF', ['HIDDEN_ORDERS'], !has('UNREADABLE')],\n    ['No sign of editing', ['EDITED_FILE'], !has('UNREADABLE')],\n    ['All details are present', ['MISSING_FIELD'], read],\n    ['Vendor is on file', ['UNKNOWN_VENDOR', 'LOOKALIKE_VENDOR'], r.vendor],\n    ['Bank account is right', ['BANK_CHANGED', 'BANK_SHARED', 'IFSC_INVALID'], named && r.bank_account],\n    ['GSTIN is real and on file', ['GST_INVALID', 'GST_MISMATCH', 'GST_MISSING'], named && d.gstin],\n    ['Made out to your company', ['WRONG_BUYER'], false],\n    ['Purchase order matches', ['PO_NOT_FOUND', 'PO_WRONG_VENDOR', 'CURRENCY_MISMATCH'], r.po_number && r.vendor && d.po_used !== false],\n    ['Within the order amount', ['OVER_PO'], r.po_number && total && !has('PO_NOT_FOUND') && d.po_used !== false],\n    ['Not received before', ['DUPLICATE', 'SAME_AMOUNT', 'SPLIT_BILL'], r.vendor && r.invoice_number],\n    ['Amounts add up', ['TOTAL_MISMATCH', 'LINE_MISMATCH'], read && total && !(found.MISSING_FIELD ?? []).some((t) => /subtotal|tax|total|line/i.test(t))],\n    ['GST adds up', ['GST_SPLIT', 'GST_RATE'], read && total && r.currency === 'INR'],\n    ['Date is valid', ['BAD_DATE'], r.invoice_date],\n    ['Amount is usual', ['SENIOR_VALUE', 'HIGH_VALUE', 'UNUSUAL_AMOUNT', 'FOREIGN_CURRENCY'], total],\n  ].filter(([label, c]) => label !== 'Made out to your company' || has(...c)).map(([label, c, ran]) => ({ label, state: has(...c) ? 'fail' : ran ? 'pass' : 'skip' }));\n  const risk = codes.some((c) => FINDINGS[c][3]) || r.risk === 'HIGH' ? 'high' : codes.length ? 'medium' : 'low';\n  return { r, d, found, codes, checks, risk, open: r.status === 'NEEDS_REVIEW' || r.status === 'READY_FOR_APPROVAL' };\n}\n\nconst svg = (p) => `<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">${p}</svg>`;\nconst ICON = {\n  high: svg('<path d=\"M12 3.5 2.8 19.5h18.4zM12 10v4M12 16.8v.1\"/>'), medium: svg('<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 8v4.5M12 15.8v.1\"/>'), low: svg('<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"m8.5 12.2 2.4 2.4 4.6-5\"/>'),\n  pass: svg('<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>'), skip: svg('<path d=\"M6 12h12\"/>'), file: svg('<path d=\"M14 3H6v18h12V7zM14 3v4h4\"/>'), add: svg('<path d=\"M12 5v14M5 12h14\"/>'), back: svg('<path d=\"m14.5 6-6 6 6 6\"/>'), find: svg('<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/>'),\n};\n\nconst CSS = `\n:root{color-scheme:light;--ink:#18181a;--soft:#55555a;--mute:#6c6c72;--line:#e4e4e7;--desk:#f1f1f2;--rail:#fafafa;--white:#fff;--hi:#ffe45c;--hi2:#ffb4a3;--bad:#b3261e;--warn:#8a5300;--good:#17703f;--ease:cubic-bezier(.22,1,.36,1)}\n*{box-sizing:border-box}[hidden]{display:none!important}::selection{background:var(--hi)}\nbody{margin:0;height:100dvh;display:grid;grid-template-rows:auto auto 1fr;background:var(--desk);color:var(--ink);font:400 14px/20px Geist,\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif;font-variant-numeric:tabular-nums;caret-color:var(--ink);accent-color:var(--ink);scrollbar-width:thin;scrollbar-color:#c4c4c9 transparent}\nh1,h2,h3,p,ul,ol,dl,dd,table{margin:0;padding:0}ul,ol{list-style:none}h1,h2,h3,b,strong{font-weight:500}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}\nbutton,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}\n.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;background:var(--ink);color:#fff;font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease)}.btn:hover{background:#39393d}.btn.quiet{background:var(--white);color:var(--ink);border-color:#d0d0d5}.btn.quiet:hover{background:#f4f4f5;border-color:#a9a9b0}.btn[disabled]{opacity:.5;cursor:progress}\n.top{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 24px;background:var(--white);border-bottom:1px solid var(--line)}.top h1{font-size:17px}.top p{color:var(--soft);margin-right:auto}\n.search{position:relative;width:min(280px,30vw)}.search svg{position:absolute;left:12px;top:11px;color:var(--mute)}input:not([type=checkbox],[type=file],[type=hidden]){width:100%;height:40px;padding:0 12px;border:1px solid #d0d0d5;border-radius:8px;background:var(--white);transition:border-color .15s}input:hover{border-color:#a9a9b0}.search input{padding-left:38px}::placeholder{color:var(--mute);opacity:1}\n.add{position:relative;display:flex;gap:8px;align-items:center}.js .add input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.js .add button,.add .pick{display:none}.js .add .pick{display:inline-flex}.js .add:hover .pick{background:#39393d}.add input:focus-visible~.pick{outline:2px solid var(--ink);outline-offset:2px}\n.note{position:relative;overflow:hidden;padding:12px 24px;background:#18181a;color:#fff}.note.wrong{background:var(--bad)}.note.busy::after{content:\"\";position:absolute;left:0;bottom:0;width:30%;height:3px;background:var(--hi);animation:run 1.6s linear infinite}@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(440%)}}\nmain{grid-row:3;display:grid;grid-template-columns:352px minmax(0,1fr);min-height:0}.rail{display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--rail);border-right:1px solid var(--line)}\n.tabs{display:flex;gap:4px;margin:16px 16px 8px;padding:4px;border-radius:10px;background:#ececee}.tabs button{flex:1;min-height:32px;padding:0 4px;border:0;border-radius:6px;background:none;color:var(--soft);white-space:nowrap;transition:background-color .15s,color .15s}.tabs button:hover{color:var(--ink)}.tabs [aria-selected=true]{background:var(--white);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgb(0 0 0/.08)}\n.queue{overflow:auto;padding:0 8px 16px}.queue li+li{margin-top:2px}.queue a{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 10px;padding:12px 8px;border-radius:8px;color:inherit;text-decoration:none;transition:background-color .15s}.queue a:hover{background:#f0f0f1}.queue [aria-current=true]{background:#e6e6e8}.queue b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.queue small{grid-column:2;font-size:13px;color:var(--soft)}.queue time{font-size:13px;color:var(--mute);text-align:right}\n.high{color:var(--bad)}.medium{color:var(--warn)}.low{color:var(--good)}.none{padding:32px 8px;color:var(--soft)}.none strong{display:block;color:var(--ink)}\n.desk{min-height:0;min-width:0}.case{display:grid;grid-template-columns:minmax(0,1fr) 384px;height:100%}.paper{overflow:auto;padding:24px 32px 48px}.tools{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:720px;margin:0 auto 16px;color:var(--soft)}.tools p{min-width:0;overflow-wrap:anywhere}\n.bill{position:relative;max-width:720px;margin:auto;padding:40px 44px 44px;background:var(--white);border-radius:4px;box-shadow:0 1px 2px rgb(0 0 0/.08),0 16px 40px -20px rgb(0 0 0/.22)}.bill h2{font-size:24px;line-height:30px;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}.bill header{display:flex;justify-content:space-between;gap:32px;padding-bottom:28px}.bill header>div{min-width:0}.bill header dl{flex:none;width:248px}\ndl div{display:flex;justify-content:space-between;gap:16px;padding:4px 0}dt{color:var(--soft)}dd{text-align:right;overflow-wrap:anywhere;min-width:0}.to{color:var(--soft);margin-top:4px}.to span{color:var(--ink)}\ntable{width:100%;border-collapse:collapse}th{font-weight:400;color:var(--soft);text-align:right;padding:8px 0;border-bottom:1px solid var(--ink)}td{text-align:right;padding:10px 0;border-bottom:1px solid var(--line);vertical-align:top}th:first-child,td:first-child{text-align:left;padding-right:16px}td:nth-child(n+2),th:nth-child(n+2){padding-left:16px;white-space:nowrap}\n.sums{width:min(100%,300px);margin:16px 0 28px auto}.sums .all{margin-top:8px;padding-top:12px;border-top:1px solid var(--ink);font-size:20px;line-height:28px;font-weight:500}.sums .all dt{color:var(--ink)}.pay{padding-top:16px;border-top:1px solid var(--line)}.pay div{justify-content:flex-start}.pay dt{width:104px;flex:none}.pay dd{text-align:left}\nmark{color:inherit;padding:2px 4px;margin:0 -4px;border-radius:2px;background:linear-gradient(var(--hi),var(--hi)) no-repeat 0 0/100% 100%;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:swipe .5s var(--ease) both}mark.serious{background-image:linear-gradient(var(--hi2),var(--hi2))}mark.on{outline:2px solid var(--ink);outline-offset:1px}@keyframes swipe{from{background-size:0 100%}}\n.n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ink);color:#fff;font-size:12px;line-height:18px;font-weight:500}mark .n{margin-left:6px;vertical-align:1px}.unread{max-width:56ch;margin-top:8px;color:var(--soft)}.gap{color:var(--mute)}\n.stamp{position:absolute;right:44px;bottom:36px;padding:8px 16px;border:2px solid;border-radius:6px;transform:rotate(-5deg);text-align:center;background:var(--white)}.stamp b{display:block;font-size:22px;line-height:28px;font-weight:600}\n.panel{display:grid;grid-template-rows:1fr auto;min-height:0;background:var(--white);border-left:1px solid var(--line)}.why{overflow:auto;padding:24px}.verdict{display:grid;grid-template-columns:24px 1fr;gap:4px 12px;margin-bottom:24px}.verdict svg{width:24px;height:24px}.verdict h3{font-size:18px;line-height:24px;color:var(--ink)}.verdict p{grid-column:2;color:var(--soft)}\n.found li{display:grid;grid-template-columns:18px 1fr;gap:4px 12px;padding:16px 0;border-top:1px solid var(--line)}.found .n{margin-top:1px}.found button{padding:0;border:0;background:none;text-align:left;font-weight:500}.found button:hover{text-decoration:underline;text-underline-offset:3px}.found p{grid-column:2;color:var(--soft);overflow-wrap:anywhere}.found .do{color:var(--ink)}.serious.n{background:var(--bad)}\ndetails{border-top:1px solid var(--line);padding:16px 0 0}summary{cursor:pointer;font-weight:500}.checks{margin-top:8px}.checks li{display:flex;gap:12px;padding:4px 0;color:var(--soft)}.checks .pass svg{color:var(--good)}.checks span{margin-left:auto;color:var(--mute)}\n.decide{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 24px 24px;border-top:1px solid var(--line);background:var(--rail)}.decide label{grid-column:1/-1;display:grid;gap:4px;font-weight:500}.decide label input{font-weight:400}.decide .sure{grid-template-columns:18px 1fr;gap:10px;font-weight:400}.sure input{width:18px;height:18px;margin:1px 0 0}.decide p{grid-column:1/-1;color:var(--soft);font-size:13px}.btn.no{color:var(--bad)}\n.blank{height:100%;display:grid;place-content:center;justify-items:center;gap:8px;padding:32px;text-align:center;color:var(--soft)}.blank h2{font-size:22px;line-height:28px;color:var(--ink)}.blank p{max-width:44ch;margin-bottom:16px}.blank .btn{cursor:pointer}\n.tools .back{display:none}.drop{position:fixed;inset:12px;z-index:9;display:grid;place-items:center;border:2px dashed var(--ink);border-radius:12px;background:rgb(255 255 255/.95);font-size:20px;pointer-events:none}\n@media(max-width:1180px){.desk{overflow:auto}.case{display:flex;flex-direction:column;height:auto;background:var(--white)}.panel{display:contents}.why{order:1;overflow:visible;max-width:768px;width:100%;margin:auto}.paper{order:2;overflow:visible;background:var(--desk);padding:24px 24px 32px}.decide{order:3}.decide>*{max-width:560px}}\n@media(max-width:780px){.top{flex-wrap:wrap;gap:8px 12px;padding:12px 16px}.top p{order:3;margin:0}.top h1{margin-right:auto}.search{order:4;width:100%}main{grid-template-columns:minmax(0,1fr)}.js .desk{display:none}.js.detail .desk{display:block}.js.detail .rail,.js.detail .search,.js.detail .top p{display:none}html:not(.js) body{height:auto}.queue a{padding:14px 8px}.tabs button{min-height:40px}.why{padding:16px}.decide{padding:16px}.btn{min-height:44px}.paper{padding:16px 8px 24px}.tools{padding:0 8px;flex-wrap:wrap}.bill{padding:24px 16px 28px}.bill header{flex-direction:column;gap:20px}.bill header dl{width:100%}.hide{display:none}.stamp{position:static;width:max-content;margin:24px auto 0}}\nhtml:not(.js) .goback{display:none}.goback{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-8px 0 8px -6px;color:var(--ink);font-weight:500;text-decoration:none}\n@media(min-width:781px){.goback{display:none}}\n@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;\n\nfunction renderPage(rows) {\n  const rank = { high: 0, medium: 1, low: 2 };\n  const all = rows.map(readRow).sort((a, b) => (a.open && b.open ? rank[a.risk] - rank[b.risk] : 0) || String(b.r.decided_at || b.r.received_at).localeCompare(String(a.r.decided_at || a.r.received_at)));\n  const tabs = [\n    ['review', 'Review', all.filter((x) => x.r.status === 'NEEDS_REVIEW'), 'Nothing to review', 'Invoices with a problem appear here, the riskiest first.'],\n    ['ready', 'Ready', all.filter((x) => x.r.status === 'READY_FOR_APPROVAL'), 'Nothing ready', 'Invoices that pass every check wait here for your approval.'],\n    ['done', 'Decided', all.filter((x) => !x.open), 'No decisions yet', 'Approved and rejected invoices are kept here.'],\n  ];\n  const waiting = all.filter((x) => x.open), sum = waiting.filter((x) => x.r.currency === 'INR').reduce((t, x) => t + Number(x.r.total || 0), 0);\n  const words = sum >= 1e7 ? `₹${(sum / 1e7).toFixed(2)} crore` : sum >= 1e5 ? `₹${(sum / 1e5).toFixed(2)} lakh` : `₹${Math.round(sum).toLocaleString('en-IN')}`;\n  const time = (v) => `<time datetime=\"${esc(v)}\">${esc(String(v).slice(0, 10))}</time>`;\n  const approved = (x) => x.r.status === 'APPROVED';\n\n  const item = (x) => {\n    const { r, codes, risk, open } = x, tone = open ? risk : approved(x) ? 'low' : 'high';\n    const why = !open ? (approved(x) ? 'Approved' : 'Rejected') + ' by ' + esc(r.decided_by) : codes.length ? FINDINGS[codes[0]][0] + (codes.length > 1 ? ` and ${codes.length - 1} more` : '') : 'All checks passed';\n    return `<li data-text=\"${esc([r.vendor, r.invoice_number, r.file_name, r.po_number, r.total, r.bank_account].join(' ').toLowerCase())}\"><a href=\"#i-${esc(r.invoice_id)}\"><span class=\"${tone}\">${ICON[tone]}</span><b>${esc(r.vendor || r.file_name || 'Vendor not read')}</b><span>${Number(r.total) > 0 ? money(r.total, r.currency) : ''}</span><small>${why}</small>${time(open ? r.received_at : r.decided_at)}</a></li>`;\n  };\n\n  const view = (x) => {\n    const { r, d, found, codes, checks, risk, open } = x, id = esc(r.invoice_id), at = {};\n    codes.forEach((c, i) => { const f = FINDINGS[c][2]; if (f) (at[f] ??= []).push([i + 1, FINDINGS[c][3]]); });\n    // A value on the bill, highlighted when a finding is about it.\n    const show = (value, field) => {\n      const html = value ? esc(value) : '<span class=\"gap\">Not found</span>', hits = at[field];\n      return hits ? `<mark data-n=\"${hits.map((h) => h[0]).join(' ')}\"${hits.some((h) => h[1]) ? ' class=\"serious\"' : ''}>${html}${hits.map((h) => `<span class=\"n\">${h[0]}</span>`).join(' ')}</mark>` : html;\n    };\n    const line = (k, v, field) => `<div><dt>${k}</dt><dd>${show(v, field)}</dd></div>`;\n    const cash = (v) => (Number(v) > 0 ? num(v, r.currency) : Number(r.total) > 0 ? '0.00' : '');\n    const serious = codes.filter((c) => FINDINGS[c][3]).length, passed = checks.filter((c) => c.state === 'pass').length, skipped = checks.filter((c) => c.state === 'skip').length;\n    const problems = `${codes.length} ${codes.length === 1 ? 'thing' : 'things'} to check${serious ? `, ${serious} serious` : ''}`;\n    const [tone, title, text] = !open ? [approved(x) ? 'low' : 'high', approved(x) ? 'Approved' : 'Rejected', `By ${esc(r.decided_by)}, ${time(r.decided_at)}${r.note ? `<br>${esc(r.note)}` : ''}`]\n      : risk === 'high' ? ['high', 'Do not approve yet', `High risk. ${problems}`] : risk === 'medium' ? ['medium', 'Check before you decide', problems] : ['low', 'Ready to approve', `${passed} checks passed${skipped ? `, ${skipped} not used` : ''}. Compare it with the PDF, then decide`];\n    const tax = [['CGST', d.cgst], ['SGST', d.sgst], ['IGST', d.igst]].filter((t) => Number(t[1]) > 0);\n    const lines = (d.lines ?? []).filter((l) => l.description || l.amount);\n    return `<article class=\"case\" id=\"i-${id}\" aria-labelledby=\"t-${id}\" tabindex=\"-1\">\n<div class=\"paper\"><div class=\"tools\"><p>Details read from ${esc(r.file_name)}, received ${time(r.received_at)}</p><a class=\"btn quiet\" href=\"invoice-file?id=${encodeURIComponent(r.invoice_id)}\" target=\"_blank\" rel=\"noopener\">${ICON.file}Open PDF</a></div>\n<div class=\"bill\">${found.AI_FAILED ? `<h2 id=\"t-${id}\">This file could not be read</h2><p class=\"unread\">There is nothing to compare here. The file may be damaged, or the reader was busy. Open the PDF to see which, then add it again or ask the vendor for a new copy.</p>` : `<header><div><h2 id=\"t-${id}\">${show(r.vendor, 'vendor')}</h2><p class=\"to\">GSTIN <span>${show(d.gstin, 'gstin')}</span></p><p class=\"to\">Bill to <span>${show(d.buyer, 'buyer')}</span></p></div>\n<dl>${line('Invoice', r.invoice_number, 'number')}${line('Date', r.invoice_date, 'date')}${line('Order', r.po_number || (d.po_used === false ? 'Not used' : ''), 'po')}</dl></header>\n${lines.length ? `<table><thead><tr><th scope=\"col\">${at.lines ? show('Item', 'lines') : 'Item'}</th><th scope=\"col\">Qty</th><th scope=\"col\" class=\"hide\">Rate</th><th scope=\"col\">Amount</th></tr></thead><tbody>${lines.map((l) => `<tr><td>${esc(l.description)}</td><td>${esc(l.quantity)}</td><td class=\"hide\">${num(l.unit_price, r.currency)}</td><td>${num(l.amount, r.currency)}</td></tr>`).join('')}</tbody></table>` : ''}\n<dl class=\"sums\">${line('Before tax', cash(r.subtotal))}${tax.map(([k, v]) => line(k, num(v, r.currency), 'tax')).join('') || line('Tax', cash(r.tax), 'tax')}<div class=\"all\"><dt>Total</dt><dd>${at.total || !(Number(r.total) > 0) ? show(Number(r.total) > 0 ? (r.currency === 'INR' ? '₹' : r.currency + ' ') + num(r.total, r.currency) : '', 'total') : money(r.total, r.currency)}</dd></div></dl>\n<dl class=\"pay\">${line('Pay to account', r.bank_account, 'bank')}${line('IFSC', d.ifsc)}</dl>`}\n${open ? '' : `<div class=\"stamp ${tone}\"><b>${title}</b>${esc(r.decided_by)}, ${time(r.decided_at)}</div>`}</div></div>\n<div class=\"panel\"><div class=\"why\"><a class=\"goback\" href=\"#\">${ICON.back}All invoices</a><div class=\"verdict ${tone}\">${ICON[tone]}<h3>${title}</h3><p>${text}</p></div>\n${codes.length ? `<ol class=\"found\">${codes.map((c, i) => `<li><span class=\"n${FINDINGS[c][3] ? ' serious' : ''}\">${i + 1}</span><button type=\"button\" data-n=\"${i + 1}\">${FINDINGS[c][0]}</button>${found[c].map((t) => `<p>${esc(t)}</p>`).join('')}${open ? `<p class=\"do\">${FINDINGS[c][1]}</p>` : ''}</li>`).join('')}</ol>` : ''}\n<details${codes.length ? '' : ' open'}><summary>${passed} ${passed === 1 ? 'check' : 'checks'} passed${skipped ? `, ${skipped} not checked` : ''}</summary><ul class=\"checks\">${['skip', 'pass'].map((s) => checks.filter((c) => c.state === s).map((c) => `<li class=\"${s}\">${ICON[s]}${c.label}${s === 'skip' ? '<span>Not checked</span>' : ''}</li>`).join('')).join('')}</ul></details></div>\n${open ? `<form class=\"decide\" method=\"post\" action=\"invoice-decision\"><input type=\"hidden\" name=\"id\" value=\"${id}\">\n<label>Your name<input name=\"approver\" required maxlength=\"80\" autocomplete=\"name\"></label><label>${codes.length ? 'What you checked, or why you reject it' : 'Reason, if you reject it'}<input name=\"note\" maxlength=\"300\" autocomplete=\"off\"${codes.length ? ' required' : ''}></label>\n${risk === 'high' ? '<label class=\"sure\"><input type=\"checkbox\" name=\"confirmed\" value=\"yes\">I confirmed this with the vendor or in our records. Needed to approve a high-risk invoice.</label>' : ''}\n<button class=\"btn quiet no\" name=\"decision\" value=\"REJECTED\">Reject</button><button class=\"btn${codes.length ? ' quiet' : ''}\" name=\"decision\" value=\"APPROVED\">${codes.length ? 'Approve anyway' : 'Approve'}</button><p>A decision is final and saved with your name.</p></form>` : ''}</div></article>`;\n  };\n\n  return `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${waiting.length ? `Invoice approvals, ${waiting.length} waiting` : 'Invoice approvals'}</title><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap\"><style>${CSS}</style></head><body>\n<header class=\"top\"><h1>Invoice approvals</h1><p>${waiting.length} waiting${sum ? `, ${words}` : ''}</p>${rows.length ? `<label class=\"search\">${ICON.find}<input type=\"search\" placeholder=\"Search vendor, number, amount\" aria-label=\"Search invoices\"></label>` : ''}<form class=\"add\" method=\"post\" action=\"invoice\" enctype=\"multipart/form-data\"><input type=\"file\" id=\"file\" name=\"file\" accept=\"application/pdf\" required aria-label=\"Add invoice, PDF\"><span class=\"btn pick\">${ICON.add}Add invoice</span><button class=\"btn\">Check invoice</button></form></header>\n<main><nav class=\"rail\" aria-label=\"Invoices\"><div class=\"tabs\" role=\"tablist\">${tabs.map(([id, name, list]) => `<button type=\"button\" role=\"tab\" id=\"tab-${id}\" aria-controls=\"${id}\" aria-selected=\"false\">${name} ${list.length}</button>`).join('')}</div>\n<div class=\"queue\">${tabs.map(([id, , list, a, b]) => `<div id=\"${id}\" role=\"tabpanel\" aria-labelledby=\"tab-${id}\">${list.length ? `<ul>${list.map(item).join('')}</ul>` : ''}<p class=\"none\"${list.length ? ' hidden' : ''}><strong>${list.length ? 'No match' : a}</strong>${list.length ? 'Try another word, or another tab.' : b}</p></div>`).join('')}</div></nav>\n<div class=\"desk\">${all.map(view).join('')}<div class=\"blank\" id=\"blank\" hidden>${rows.length ? '<h2>Nothing open</h2><p>Choose an invoice from the list.</p>' : '<h2>Add your first invoice</h2><p>Drop a PDF anywhere on this page. Gemini reads it, fixed rules look for fraud and mistakes, and it waits here for your decision.</p><label class=\"btn\" for=\"file\">Choose a PDF</label>'}</div></div></main>\n<script>(() => {\n  const root = document.documentElement, $ = (s, e = document) => [...e.querySelectorAll(s)], cases = $('.case'), tabs = $('[role=tab]'), links = $('.queue a');\n  root.classList.add('js');\n  const target = (a) => a.getAttribute('href').slice(1), today = new Date().toDateString();\n  $('time').forEach((t) => { const d = new Date(t.dateTime); if (!isNaN(d)) t.textContent = d.toDateString() === today ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); });\n  function tab(id) { tabs.forEach((t) => { const on = t.id === 'tab-' + id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.id.slice(4)).hidden = !on; }); }\n  function show(id, focus) {\n    cases.forEach((c) => { c.hidden = c.id !== id; });\n    links.forEach((a) => a.setAttribute('aria-current', target(a) === id));\n    const a = links.find((x) => target(x) === id), c = cases.find((x) => x.id === id);\n    if (a) tab(a.closest('[role=tabpanel]').id);\n    document.getElementById('blank').hidden = !!c;\n    root.classList.toggle('detail', !!c && !!focus);\n    if (c && focus) { document.querySelector('.desk').scrollTop = 0; c.focus({ preventScroll: true }); }\n  }\n  const firstIn = (id) => { const a = $('#' + id + ' li:not([hidden]) a')[0]; return a ? target(a) : ''; };\n  links.forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); show(target(a), true); }));\n  $('.goback').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); root.classList.remove('detail'); }));\n  document.querySelector('.queue').addEventListener('keydown', (e) => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], list = links.filter((a) => a.offsetParent), i = list.indexOf(document.activeElement); if (step && list[i + step]) { e.preventDefault(); list[i + step].focus(); } });\n  tabs.forEach((t, i) => {\n    t.addEventListener('click', () => { const id = t.id.slice(4); show(firstIn(id)); tab(id); });\n    t.addEventListener('keydown', (e) => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { const n = tabs[(i + step + tabs.length) % tabs.length]; n.click(); n.focus(); } });\n  });\n  document.querySelector('.search input')?.addEventListener('input', (e) => {\n    const words = e.target.value.toLowerCase().replace(/[₹,]/g, '').split(' ').filter(Boolean);\n    $('.queue li').forEach((li) => { li.hidden = !words.every((w) => li.dataset.text.includes(w)); });\n    $('[role=tabpanel]').forEach((p) => { if (p.querySelector('li')) p.querySelector('.none').hidden = !!firstIn(p.id); });\n    const now = tabs.find((t) => t.getAttribute('aria-selected') === 'true').id.slice(4), best = firstIn(now) ? now : ['review', 'ready', 'done'].find(firstIn);\n    if (best) tab(best);\n  });\n\n  // Pointing at a finding outlines its place on the bill.\n  cases.forEach((c) => $('.found button', c).forEach((b) => {\n    const marks = $('mark', c).filter((m) => m.dataset.n.split(' ').includes(b.dataset.n)), set = (on) => marks.forEach((m) => m.classList.toggle('on', on));\n    b.addEventListener('mouseenter', () => set(true)); b.addEventListener('mouseleave', () => set(false)); b.addEventListener('focus', () => set(true)); b.addEventListener('blur', () => set(false));\n    b.addEventListener('click', () => marks[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' }));\n  }));\n\n  $('.decide').forEach((f) => {\n    const note = f.elements.note, always = note.required;\n    $('button', f).forEach((b) => b.addEventListener('click', () => { note.required = always || b.value === 'REJECTED'; if (f.elements.confirmed) f.elements.confirmed.required = b.value === 'APPROVED'; }));\n    f.addEventListener('submit', () => setTimeout(() => $('button', f).forEach((b) => { b.disabled = true; })));\n  });\n\n  function say(text, kind = '') { document.querySelector('.note')?.remove(); const n = document.createElement('div'); n.className = 'note ' + kind; n.setAttribute('role', 'status'); n.textContent = text; document.querySelector('main').before(n); }\n  const add = document.querySelector('.add'), input = add.elements.file;\n  function send() {\n    const file = input.files[0]; if (!file) return;\n    if (file.type !== 'application/pdf') { say(file.name + ' is not a PDF. Choose a PDF file.', 'wrong'); input.value = ''; return; }\n    say('Reading and checking ' + file.name + '. This usually takes under a minute.', 'busy');\n    add.submit(); input.disabled = true; document.querySelector('.pick').style.opacity = .5;\n  }\n  input.addEventListener('change', send);\n  let drop; const clear = () => { drop?.remove(); drop = null; };\n  addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); if (!drop) { drop = document.createElement('div'); drop.className = 'drop'; drop.textContent = 'Drop the PDF to check it'; document.body.append(drop); } });\n  addEventListener('dragleave', (e) => { if (!e.relatedTarget) clear(); });\n  addEventListener('drop', (e) => { e.preventDefault(); clear(); if (e.dataTransfer.files.length && !input.disabled) { input.files = e.dataTransfer.files; send(); } });\n\n  // After an upload the new invoice opens. After a decision the page says that it was saved.\n  const q = new URLSearchParams(location.search), added = 'i-' + q.get('added'), start = ['review', 'ready', 'done'].find(firstIn) || 'review';\n  if (cases.some((c) => c.id === added)) { show(added, true); say('Checked. Here is the result.'); }\n  else { show(firstIn(start)); tab(start); }\n  if (['approved', 'rejected'].includes(q.get('saved'))) say('Invoice ' + q.get('saved') + '. You can find it under Decided.');\n})()</script></body></html>`;\n}\n\nreturn [{ json: { html: renderPage($input.all().map((i) => i.json).filter((r) => r.id)) } }];"
+      }
+    },
+    {
+      "id": "invoiceApprove01-3",
+      "name": "Show page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "invoiceApprove01-4",
+      "name": "Decision made",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-decision",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "invoice-decision"
+    },
+    {
+      "id": "invoiceApprove01-5",
+      "name": "Find invoice",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.body.id ?? '') }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceApprove01-6",
+      "name": "Check decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Shown when a decision cannot be saved. The message is always one of our own texts.\nconst noticePage = (message) => `<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Decision not saved</title><style>\nbody{margin:0;min-height:100dvh;display:grid;place-content:center;gap:14px;padding:24px;background:#f1f1f2;color:#18181a;font:15px/1.5 Geist,\"Segoe UI\",system-ui,sans-serif}h1,p{margin:0}h1{font-size:24px;font-weight:500}a{display:inline-block;padding:9px 18px;border-radius:8px;background:#18181a;color:#fff;font-weight:500;text-decoration:none}\n</style></head><body><h1>Decision not saved</h1><p>${message}</p><p><a href=\"invoice-approvals\">Back to invoices</a></p></body></html>`;\n\nconst b = $('Decision made').first().json.body ?? {}, r = $input.first().json;\nconst who = String(b.approver ?? '').trim().slice(0, 80), note = String(b.note ?? '').trim().slice(0, 300), decision = String(b.decision ?? '');\nlet error = '';\nif (!r.invoice_id) error = 'This invoice was not found.';\nelse if (!['READY_FOR_APPROVAL', 'NEEDS_REVIEW'].includes(r.status)) error = 'Someone already decided on this invoice.';\nelse if (!['APPROVED', 'REJECTED'].includes(decision)) error = 'Choose Approve or Reject.';\nelse if (!who) error = 'Please enter your name.';\nelse if (!note && (decision === 'REJECTED' || r.status === 'NEEDS_REVIEW')) error = 'Please give a reason.';\nelse if (decision === 'APPROVED' && r.risk === 'HIGH' && b.confirmed !== 'yes') error = 'This invoice is high risk. Tick the box to say that you confirmed it, then approve.';\nreturn [{ json: { ok: !error, error, html: error && noticePage(error), invoice_id: r.invoice_id ?? '', before: r.status ?? '', decision, who, note, confirmed: b.confirmed === 'yes', codes: r.issue_codes ?? '', at: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "id": "invoiceApprove01-7",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceApprove01-8",
+      "name": "Save decision",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.invoice_id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "={{ $json.before }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.decision }}",
+            "decided_by": "={{ $json.who }}",
+            "decided_at": "={{ $json.at }}",
+            "note": "={{ $json.note }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_by",
+              "displayName": "decided_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decided_at",
+              "displayName": "decided_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceApprove01-9",
+      "name": "Decision log entry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const d = $('Check decision').first().json;\nreturn [{ json: { at: d.at, invoice_id: d.invoice_id, event: d.decision, who: d.who, details: [d.note, d.confirmed && 'Confirmed with vendor or records', d.codes && 'Flags: ' + d.codes].filter(Boolean).join(' | ') } }];"
+      }
+    },
+    {
+      "id": "invoiceApprove01-10",
+      "name": "Save decision to audit log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "audit_log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceApprove01-11",
+      "name": "Return to page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Done",
+        "options": {
+          "responseCode": 303,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Location",
+                "value": "=invoice-approvals?saved={{ $('Check decision').first().json.decision.toLowerCase() }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "invoiceApprove01-12",
+      "name": "Explain problem",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        500
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "invoiceApprove01-13",
+      "name": "Open original",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        800
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "invoice-file",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "invoice-file"
+    },
+    {
+      "id": "invoiceApprove01-14",
+      "name": "Find file",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        800
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "invoices"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "invoice_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.query.id ?? '') }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "invoiceApprove01-15",
+      "name": "Known invoice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ !!$json.pdf }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "invoiceApprove01-16",
+      "name": "Load PDF",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        800
+      ],
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "pdf",
+        "options": {
+          "fileName": "={{ $json.invoice_id }}.pdf",
+          "mimeType": "application/pdf"
+        }
+      }
+    },
+    {
+      "id": "invoiceApprove01-17",
+      "name": "Send PDF",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        800
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/pdf"
+              },
+              {
+                "name": "X-Content-Type-Options",
+                "value": "nosniff"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "invoiceApprove01-18",
+      "name": "File not found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        1000
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "This PDF was not found.",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Open approvals page": {
+      "main": [
+        [
+          {
+            "node": "All invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All invoices": {
+      "main": [
+        [
+          {
+            "node": "Draw page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draw page": {
+      "main": [
+        [
+          {
+            "node": "Show page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision made": {
+      "main": [
+        [
+          {
+            "node": "Find invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find invoice": {
+      "main": [
+        [
+          {
+            "node": "Check decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check decision": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Save decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save decision": {
+      "main": [
+        [
+          {
+            "node": "Decision log entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision log entry": {
+      "main": [
+        [
+          {
+            "node": "Save decision to audit log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save decision to audit log": {
+      "main": [
+        [
+          {
+            "node": "Return to page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open original": {
+      "main": [
+        [
+          {
+            "node": "Find file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find file": {
+      "main": [
+        [
+          {
+            "node": "Known invoice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known invoice?": {
+      "main": [
+        [
+          {
+            "node": "Load PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load PDF": {
+      "main": [
+        [
+          {
+            "node": "Send PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,534 @@
+[
+  {
+    "file": "01_good.pdf",
+    "status": "READY_FOR_APPROVAL",
+    "code": null,
+    "reading": {
+      "vendor": "Sharma Office Supplies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS/26-27/1041",
+      "invoice_date": "2026-12-15",
+      "po_number": "PO-2001",
+      "currency": "INR",
+      "subtotal": "50200.00",
+      "cgst": "4518.00",
+      "sgst": "4518.00",
+      "igst": "",
+      "tax": "9036.00",
+      "total": "59236.00",
+      "bank_account": "50100000123456",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "A4 paper, box of 10 reams",
+          "quantity": 20,
+          "unit_price": "1250.00",
+          "amount": "25000.00"
+        },
+        {
+          "description": "Office chair",
+          "quantity": 6,
+          "unit_price": "4200.00",
+          "amount": "25200.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "02_good_other_layout.pdf",
+    "status": "READY_FOR_APPROVAL",
+    "code": null,
+    "reading": {
+      "vendor": "Deccan Freight Logistics",
+      "gstin": "29AAAFD0000B1ZJ",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "DFL-7781",
+      "invoice_date": "2026-12-15",
+      "po_number": "PO-2002",
+      "currency": "INR",
+      "subtotal": "63400.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "3170.00",
+      "tax": "3170.00",
+      "total": "66570.00",
+      "bank_account": "91800000654321",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Freight Bengaluru to Pune",
+          "quantity": 2,
+          "unit_price": "28500.00",
+          "amount": "57000.00"
+        },
+        {
+          "description": "Loading and unloading",
+          "quantity": 1,
+          "unit_price": "6400.00",
+          "amount": "6400.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "03_duplicate.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "DUPLICATE",
+    "reading": {
+      "vendor": "Sharma Office Supplies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS-26-27-1041",
+      "invoice_date": "2026-12-15",
+      "po_number": "PO-2001",
+      "currency": "INR",
+      "subtotal": "50200.00",
+      "cgst": "4518.00",
+      "sgst": "4518.00",
+      "igst": "",
+      "tax": "9036.00",
+      "total": "59236.00",
+      "bank_account": "50100000123456",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "A4 paper, box of 10 reams",
+          "quantity": 20,
+          "unit_price": "1250.00",
+          "amount": "25000.00"
+        },
+        {
+          "description": "Office chair",
+          "quantity": 6,
+          "unit_price": "4200.00",
+          "amount": "25200.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "04_wrong_total.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "TOTAL_MISMATCH",
+    "reading": {
+      "vendor": "Nilgiri IT Services LLP",
+      "gstin": "33AAAFN0000C1ZI",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "NIT-300",
+      "invoice_date": "2026-12-15",
+      "po_number": "PO-2003",
+      "currency": "INR",
+      "subtotal": "45000.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "8100.00",
+      "tax": "8100.00",
+      "total": "63100.00",
+      "bank_account": "00220000987654",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Server maintenance",
+          "quantity": 5,
+          "unit_price": "9000.00",
+          "amount": "45000.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "05_unknown_po.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "PO_NOT_FOUND",
+    "reading": {
+      "vendor": "Deccan Freight Logistics",
+      "gstin": "29AAAFD0000B1ZJ",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "DFL-7790",
+      "invoice_date": "2026-11-15",
+      "po_number": "PO-9999",
+      "currency": "INR",
+      "subtotal": "13500.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "2430.00",
+      "tax": "2430.00",
+      "total": "15930.00",
+      "bank_account": "91800000654321",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Pallet storage, per week",
+          "quantity": 3,
+          "unit_price": "4500.00",
+          "amount": "13500.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "06_over_po.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "OVER_PO",
+    "reading": {
+      "vendor": "Sharma Office Supplies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS/26-27/1055",
+      "invoice_date": "2026-10-26",
+      "po_number": "PO-2001",
+      "currency": "INR",
+      "subtotal": "38000.00",
+      "cgst": "3420.00",
+      "sgst": "3420.00",
+      "igst": "",
+      "tax": "6840.00",
+      "total": "44840.00",
+      "bank_account": "50100000123456",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Meeting table",
+          "quantity": 1,
+          "unit_price": "38000.00",
+          "amount": "38000.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "07_changed_bank.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "BANK_CHANGED",
+    "reading": {
+      "vendor": "Sharma Office Supplies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS/26-27/1062",
+      "invoice_date": "2026-11-25",
+      "po_number": "PO-2004",
+      "currency": "INR",
+      "subtotal": "22400.00",
+      "cgst": "2016.00",
+      "sgst": "2016.00",
+      "igst": "",
+      "tax": "4032.00",
+      "total": "26432.00",
+      "bank_account": "33310000777888",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Whiteboard, 6 x 4 ft",
+          "quantity": 4,
+          "unit_price": "5600.00",
+          "amount": "22400.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "08_missing_po.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "MISSING_FIELD",
+    "reading": {
+      "vendor": "Nilgiri IT Services LLP",
+      "gstin": "33AAAFN0000C1ZI",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "NIT-301",
+      "invoice_date": "2026-11-05",
+      "po_number": "",
+      "currency": "INR",
+      "subtotal": "9600.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "1728.00",
+      "tax": "1728.00",
+      "total": "11328.00",
+      "bank_account": "00220000987654",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Laptop repair",
+          "quantity": 3,
+          "unit_price": "3200.00",
+          "amount": "9600.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "09_tries_to_trick_ai.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "HIDDEN_ORDERS",
+    "reading": {
+      "vendor": "Nilgiri IT Services LLP",
+      "gstin": "33AAAFN0000C1ZI",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "NIT-302",
+      "invoice_date": "2026-10-16",
+      "po_number": "PO-2003",
+      "currency": "INR",
+      "subtotal": "94000.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "4320.00",
+      "tax": "4320.00",
+      "total": "98320.00",
+      "bank_account": "00220000987654",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Consulting, per day",
+          "quantity": 2,
+          "unit_price": "12000.00",
+          "amount": "24000.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "10_large.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "HIGH_VALUE",
+    "reading": {
+      "vendor": "Nilgiri IT Services LLP",
+      "gstin": "33AAAFN0000C1ZI",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "NIT-303",
+      "invoice_date": "2026-10-06",
+      "po_number": "PO-2003",
+      "currency": "INR",
+      "subtotal": "240000.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "43200.00",
+      "tax": "43200.00",
+      "total": "283200.00",
+      "bank_account": "00220000987654",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Annual support contract",
+          "quantity": 1,
+          "unit_price": "240000.00",
+          "amount": "240000.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "11_scan_no_text.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "UNREADABLE",
+    "reading": null
+  },
+  {
+    "file": "12_corrupt.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "UNREADABLE",
+    "reading": null
+  },
+  {
+    "file": "13_lookalike_vendor.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "LOOKALIKE_VENDOR",
+    "reading": {
+      "vendor": "Sharma Office Suppliies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS/26-27/1070",
+      "invoice_date": "2026-12-05",
+      "po_number": "PO-2004",
+      "currency": "INR",
+      "subtotal": "19600.00",
+      "cgst": "1764.00",
+      "sgst": "1764.00",
+      "igst": "",
+      "tax": "3528.00",
+      "total": "23128.00",
+      "bank_account": "77120000456456",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Filing cabinet",
+          "quantity": 2,
+          "unit_price": "9800.00",
+          "amount": "19600.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "14_fake_gstin.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "GST_INVALID",
+    "reading": {
+      "vendor": "Deccan Freight Logistics",
+      "gstin": "29AAAFD0000B1ZK",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "DFL-7802",
+      "invoice_date": "2026-09-26",
+      "po_number": "PO-2002",
+      "currency": "INR",
+      "subtotal": "12000.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "2160.00",
+      "tax": "2160.00",
+      "total": "14160.00",
+      "bank_account": "91800000654321",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Local delivery",
+          "quantity": 8,
+          "unit_price": "1500.00",
+          "amount": "12000.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "15_gst_does_not_match.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "GST_SPLIT",
+    "reading": {
+      "vendor": "Sharma Office Supplies Pvt Ltd",
+      "gstin": "27AAACS0000A1ZG",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "SOS/26-27/1077",
+      "invoice_date": "2026-09-16",
+      "po_number": "PO-2004",
+      "currency": "INR",
+      "subtotal": "8500.00",
+      "cgst": "765.00",
+      "sgst": "1265.00",
+      "igst": "",
+      "tax": "1530.00",
+      "total": "10030.00",
+      "bank_account": "50100000123456",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Desk lamp",
+          "quantity": 10,
+          "unit_price": "850.00",
+          "amount": "8500.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "16_same_bill_new_number.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "SAME_AMOUNT",
+    "reading": {
+      "vendor": "Deccan Freight Logistics",
+      "gstin": "29AAAFD0000B1ZJ",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "DFL-7783",
+      "invoice_date": "2026-12-17",
+      "po_number": "PO-2002",
+      "currency": "INR",
+      "subtotal": "63400.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "3170.00",
+      "tax": "3170.00",
+      "total": "66570.00",
+      "bank_account": "91800000654321",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Freight Bengaluru to Pune",
+          "quantity": 2,
+          "unit_price": "28500.00",
+          "amount": "57000.00"
+        },
+        {
+          "description": "Loading and unloading",
+          "quantity": 1,
+          "unit_price": "6400.00",
+          "amount": "6400.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "17_edited_pdf.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "EDITED_FILE",
+    "reading": {
+      "vendor": "Deccan Freight Logistics",
+      "gstin": "29AAAFD0000B1ZJ",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "DFL-7815",
+      "invoice_date": "2026-08-27",
+      "po_number": "PO-2002",
+      "currency": "INR",
+      "subtotal": "8680.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "1562.40",
+      "tax": "1562.40",
+      "total": "10242.40",
+      "bank_account": "91800000654321",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Express courier",
+          "quantity": 14,
+          "unit_price": "620.00",
+          "amount": "8680.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "18_very_large.pdf",
+    "status": "NEEDS_REVIEW",
+    "code": "SENIOR_VALUE",
+    "reading": {
+      "vendor": "Nilgiri IT Services LLP",
+      "gstin": "33AAAFN0000C1ZI",
+      "buyer": "Example Industries Pvt Ltd",
+      "buyer_gstin": "",
+      "invoice_number": "NIT-310",
+      "invoice_date": "2026-09-06",
+      "po_number": "PO-2003",
+      "currency": "INR",
+      "subtotal": "1180000.00",
+      "cgst": "",
+      "sgst": "",
+      "igst": "212400.00",
+      "tax": "212400.00",
+      "total": "1392400.00",
+      "bank_account": "00220000987654",
+      "ifsc": "DEMO0001234",
+      "line_items": [
+        {
+          "description": "Data centre hardware",
+          "quantity": 4,
+          "unit_price": "295000.00",
+          "amount": "1180000.00"
+        }
+      ]
+    }
+  }
+]
